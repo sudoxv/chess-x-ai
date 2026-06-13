@@ -1,0 +1,1012 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>♟️ Catur AI - Main Gratis</title>
+    <script src="https://cdn.tailwindcss.com">
+    </script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <style>
+        * {
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-touch-callout: none;
+        }
+        body {
+            touch-action: manipulation;
+            overscroll-behavior: contain;
+        }
+        .piece {
+            transition: transform 0.1s ease;
+            filter: drop-shadow(2px 2px 2px rgba(0, 0, 0, 0.3));
+            font-size: clamp(1.8rem, 7vw, 3.2rem);
+            line-height: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            pointer-events: none;
+        }
+        .selected {
+            filter: drop-shadow(0 0 10px gold) !important;
+            transform: scale(1.15);
+            z-index: 10;
+        }
+        .valid-move::after {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 30%;
+            height: 30%;
+            background: rgba(0, 255, 0, 0.7);
+            border-radius: 50%;
+            pointer-events: none;
+        }
+        .capture-move::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            border: 4px solid rgba(255, 0, 0, 0.8);
+            border-radius: 50%;
+            pointer-events: none;
+        }
+        .board-cell {
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 100%;
+            height: 100%;
+            aspect-ratio: 1;
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+        #chessboard {
+            display: grid;
+            grid-template-columns: repeat(8, 1fr);
+            grid-template-rows: repeat(8, 1fr);
+            width: 100%;
+            aspect-ratio: 1;
+        }
+        .animate-pop {
+            animation: popIn 0.3s ease-out;
+        }
+        @keyframes popIn {
+            0% {
+                transform: scale(0.5);
+                opacity: 0;
+            }
+            100% {
+                transform: scale(1);
+                opacity: 1;
+            }
+        }
+        .promotion-piece {
+            transition: all 0.2s ease;
+            cursor: pointer;
+        }
+        .promotion-piece:hover {
+            transform: scale(1.2);
+            background: rgba(255, 215, 0, 0.3);
+            border-radius: 10px;
+        }
+        .level-btn {
+            transition: all 0.2s ease;
+        }
+        .level-btn.active {
+            background: #fbbf24 !important;
+            color: #000 !important;
+            transform: scale(1.05);
+            box-shadow: 0 0 15px rgba(251, 191, 36, 0.5);
+        }
+        .thinking-indicator {
+            display: inline-block;
+        }
+        .thinking-indicator span {
+            animation: blink 1.4s infinite both;
+        }
+        .thinking-indicator span:nth-child(2) { animation-delay: 0.2s; }
+        .thinking-indicator span:nth-child(3) { animation-delay: 0.4s; }
+        @keyframes blink {
+            0%, 100% { opacity: 0.2; }
+            50% { opacity: 1; }
+        }
+    </style>
+</head>
+<body class="bg-gradient-to-br from-gray-900 via-slate-800 to-gray-900 min-h-screen flex items-center justify-center p-2 sm:p-4">
+
+    <div class="w-full max-w-lg mx-auto">
+        <div class="text-center mb-3 sm:mb-4">
+            <h1 class="text-2xl sm:text-3xl font-bold text-white flex items-center justify-center gap-2">
+                <i class="fas fa-chess-king text-yellow-400"></i>
+                <span class="bg-gradient-to-r from-yellow-400 to-amber-500 bg-clip-text text-transparent">Catur AI</span>
+                <i class="fas fa-chess-queen text-yellow-400"></i>
+            </h1>
+            <p class="text-gray-300 text-xs sm:text-sm mt-1">
+                <span id="turnIndicator" class="font-bold text-white">Putih</span> • 
+                <span id="aiThinking" class="text-yellow-400 thinking-indicator hidden">
+                    AI Berpikir<span>.</span><span>.</span><span>.</span>
+                </span>
+            </p>
+        </div>
+
+        <div class="bg-gray-800/80 backdrop-blur rounded-xl p-3 mb-3 shadow-lg border border-gray-700">
+            <div class="flex justify-between items-center text-white mb-2">
+                <div class="flex items-center gap-2">
+                    <i class="fas fa-chess-pawn text-white text-xl"></i>
+                    <span class="text-sm font-semibold">Skor: <span id="scoreDisplay" class="text-yellow-400">0</span></span>
+                </div>
+                <div id="gameStatus" class="text-xs sm:text-sm font-bold text-green-400 bg-gray-700/50 px-3 py-1 rounded-full">Bermain...</div>
+                <div class="flex items-center gap-2">
+                    <span class="text-sm font-semibold">Depth: <span id="depthDisplay" class="text-yellow-400">3</span></span>
+                    <i class="fas fa-brain text-purple-400 text-xl"></i>
+                </div>
+            </div>
+            <div class="flex gap-1.5 justify-center flex-wrap">
+                <button class="level-btn bg-gray-600 text-white text-xs px-3 py-1.5 rounded-lg font-semibold" data-level="beginner">Pemula</button>
+                <button class="level-btn bg-gray-600 text-white text-xs px-3 py-1.5 rounded-lg font-semibold active" data-level="medium">Medium</button>
+                <button class="level-btn bg-gray-600 text-white text-xs px-3 py-1.5 rounded-lg font-semibold" data-level="hard">Hard</button>
+                <button class="level-btn bg-gray-600 text-white text-xs px-3 py-1.5 rounded-lg font-semibold" data-level="expert">Expert</button>
+                <button class="level-btn bg-gray-600 text-white text-xs px-3 py-1.5 rounded-lg font-semibold" data-level="pvp" id="pvpBtn">2 Player</button>
+            </div>
+        </div>
+
+        <div class="bg-amber-900/90 backdrop-blur rounded-2xl p-2 sm:p-3 shadow-2xl border-4 border-amber-700 mx-auto">
+            <div id="chessboard" class="rounded-lg overflow-hidden shadow-inner"></div>
+        </div>
+
+        <div class="flex justify-between text-gray-400 text-xs px-2 mt-1">
+            <span>a</span><span>b</span><span>c</span><span>d</span><span>e</span><span>f</span><span>g</span><span>h</span>
+        </div>
+
+        <div class="flex gap-2 mt-3 sm:mt-4 justify-center">
+            <button id="resetBtn" class="bg-red-600/80 hover:bg-red-700 text-white font-bold py-2 px-4 rounded-xl shadow-lg transition flex items-center gap-2 text-sm sm:text-base backdrop-blur">
+                <i class="fas fa-undo-alt"></i> Game Baru
+            </button>
+            <button id="undoBtn" class="bg-blue-600/80 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded-xl shadow-lg transition flex items-center gap-2 text-sm sm:text-base backdrop-blur">
+                <i class="fas fa-step-backward"></i> Mundur
+            </button>
+        </div>
+
+        <div class="text-center mt-4 text-gray-500 text-xs">
+            <i class="fas fa-chess"></i> Anda (Putih) vs AI (Hitam) • Klik untuk gerakkan
+        </div>
+    </div>
+
+    <div id="promotionModal" class="hidden fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-gray-800 rounded-2xl p-6 shadow-2xl border border-amber-700 max-w-xs w-full animate-pop">
+            <h3 class="text-white text-center font-bold mb-4 text-lg">Pilih Promosi Bidak</h3>
+            <div class="flex justify-center gap-3 flex-wrap" id="promotionPieces"></div>
+            <button id="cancelPromotion" class="mt-4 w-full bg-gray-600 hover:bg-gray-700 text-white py-2 rounded-xl transition text-sm">Batal</button>
+        </div>
+    </div>
+
+    <script>
+        (function() {
+            const PIECES = {
+                W_P: 'wp', W_N: 'wn', W_B: 'wb', W_R: 'wr', W_Q: 'wq', W_K: 'wk',
+                B_P: 'bp', B_N: 'bn', B_B: 'bb', B_R: 'br', B_Q: 'bq', B_K: 'bk'
+            };
+
+            const PIECE_ICONS = {
+                'wp': 'fas fa-chess-pawn text-white',
+                'wn': 'fas fa-chess-knight text-white',
+                'wb': 'fas fa-chess-bishop text-white',
+                'wr': 'fas fa-chess-rook text-white',
+                'wq': 'fas fa-chess-queen text-white',
+                'wk': 'fas fa-chess-king text-white',
+                'bp': 'fas fa-chess-pawn text-gray-900',
+                'bn': 'fas fa-chess-knight text-gray-900',
+                'bb': 'fas fa-chess-bishop text-gray-900',
+                'br': 'fas fa-chess-rook text-gray-900',
+                'bq': 'fas fa-chess-queen text-gray-900',
+                'bk': 'fas fa-chess-king text-gray-900'
+            };
+
+            const P = { 'p': 100, 'n': 320, 'b': 330, 'r': 500, 'q': 900, 'k': 20000 };
+
+            const PAWN_TABLE = [
+                [0, 0, 0, 0, 0, 0, 0, 0],
+                [50, 50, 50, 50, 50, 50, 50, 50],
+                [10, 10, 20, 30, 30, 20, 10, 10],
+                [5, 5, 10, 25, 25, 10, 5, 5],
+                [0, 0, 0, 20, 20, 0, 0, 0],
+                [5, -5, -10, 0, 0, -10, -5, 5],
+                [5, 10, 10, -20, -20, 10, 10, 5],
+                [0, 0, 0, 0, 0, 0, 0, 0]
+            ];
+
+            const KNIGHT_TABLE = [
+                [-50, -40, -30, -30, -30, -30, -40, -50],
+                [-40, -20, 0, 0, 0, 0, -20, -40],
+                [-30, 0, 10, 15, 15, 10, 0, -30],
+                [-30, 5, 15, 20, 20, 15, 5, -30],
+                [-30, 0, 15, 20, 20, 15, 0, -30],
+                [-30, 5, 10, 15, 15, 10, 5, -30],
+                [-40, -20, 0, 5, 5, 0, -20, -40],
+                [-50, -40, -30, -30, -30, -30, -40, -50]
+            ];
+
+            const BISHOP_TABLE = [
+                [-20, -10, -10, -10, -10, -10, -10, -20],
+                [-10, 0, 0, 0, 0, 0, 0, -10],
+                [-10, 0, 5, 10, 10, 5, 0, -10],
+                [-10, 5, 5, 10, 10, 5, 5, -10],
+                [-10, 0, 10, 10, 10, 10, 0, -10],
+                [-10, 10, 10, 10, 10, 10, 10, -10],
+                [-10, 5, 0, 0, 0, 0, 5, -10],
+                [-20, -10, -10, -10, -10, -10, -10, -20]
+            ];
+
+            const ROOK_TABLE = [
+                [0, 0, 0, 0, 0, 0, 0, 0],
+                [5, 10, 10, 10, 10, 10, 10, 5],
+                [-5, 0, 0, 0, 0, 0, 0, -5],
+                [-5, 0, 0, 0, 0, 0, 0, -5],
+                [-5, 0, 0, 0, 0, 0, 0, -5],
+                [-5, 0, 0, 0, 0, 0, 0, -5],
+                [-5, 0, 0, 0, 0, 0, 0, -5],
+                [0, 0, 0, 5, 5, 0, 0, 0]
+            ];
+
+            const QUEEN_TABLE = [
+                [-20, -10, -10, -5, -5, -10, -10, -20],
+                [-10, 0, 0, 0, 0, 0, 0, -10],
+                [-10, 0, 5, 5, 5, 5, 0, -10],
+                [-5, 0, 5, 5, 5, 5, 0, -5],
+                [0, 0, 5, 5, 5, 5, 0, -5],
+                [-10, 5, 5, 5, 5, 5, 0, -10],
+                [-10, 0, 5, 0, 0, 0, 0, -10],
+                [-20, -10, -10, -5, -5, -10, -10, -20]
+            ];
+
+            const KING_TABLE_MG = [
+                [-30, -40, -40, -50, -50, -40, -40, -30],
+                [-30, -40, -40, -50, -50, -40, -40, -30],
+                [-30, -40, -40, -50, -50, -40, -40, -30],
+                [-30, -40, -40, -50, -50, -40, -40, -30],
+                [-20, -30, -30, -40, -40, -30, -30, -20],
+                [-10, -20, -20, -20, -20, -20, -20, -10],
+                [20, 20, 0, 0, 0, 0, 20, 20],
+                [20, 30, 10, 0, 0, 10, 30, 20]
+            ];
+
+            const KING_TABLE_EG = [
+                [-50, -40, -30, -20, -20, -30, -40, -50],
+                [-30, -20, -10, 0, 0, -10, -20, -30],
+                [-30, -10, 20, 30, 30, 20, -10, -30],
+                [-30, -10, 30, 40, 40, 30, -10, -30],
+                [-30, -10, 30, 40, 40, 30, -10, -30],
+                [-30, -10, 20, 30, 30, 20, -10, -30],
+                [-30, -30, 0, 0, 0, 0, -30, -30],
+                [-50, -30, -30, -30, -30, -30, -30, -50]
+            ];
+
+            let board = [];
+            let currentPlayer = 'white';
+            let selectedCell = null;
+            let validMoves = [];
+            let gameOver = false;
+            let moveHistory = [];
+            let enPassantTarget = null;
+            let promotionPending = null;
+            let gameMode = 'ai';
+            let aiLevel = 'medium';
+            let isAIThinking = false;
+            let nodesSearched = 0;
+            let totalMoves = 0;
+
+            const levelConfig = {
+                beginner: { depth: 2, name: 'Pemula' },
+                medium: { depth: 3, name: 'Medium' },
+                hard: { depth: 4, name: 'Hard' },
+                expert: { depth: 5, name: 'Expert' }
+            };
+
+            function initBoard() {
+                board = [
+                    [PIECES.B_R, PIECES.B_N, PIECES.B_B, PIECES.B_Q, PIECES.B_K, PIECES.B_B, PIECES.B_N, PIECES.B_R],
+                    [PIECES.B_P, PIECES.B_P, PIECES.B_P, PIECES.B_P, PIECES.B_P, PIECES.B_P, PIECES.B_P, PIECES.B_P],
+                    [null, null, null, null, null, null, null, null],
+                    [null, null, null, null, null, null, null, null],
+                    [null, null, null, null, null, null, null, null],
+                    [null, null, null, null, null, null, null, null],
+                    [PIECES.W_P, PIECES.W_P, PIECES.W_P, PIECES.W_P, PIECES.W_P, PIECES.W_P, PIECES.W_P, PIECES.W_P],
+                    [PIECES.W_R, PIECES.W_N, PIECES.W_B, PIECES.W_Q, PIECES.W_K, PIECES.W_B, PIECES.W_N, PIECES.W_R]
+                ];
+                currentPlayer = 'white';
+                selectedCell = null;
+                validMoves = [];
+                gameOver = false;
+                moveHistory = [];
+                enPassantTarget = null;
+                promotionPending = null;
+                isAIThinking = false;
+                nodesSearched = 0;
+                totalMoves = 0;
+            }
+
+            function getColor(p) { return p ? p[0] === 'w' ? 'white' : 'black' : null; }
+
+            function inBoard(r, c) { return r >= 0 && r < 8 && c >= 0 && c < 8; }
+
+            function cloneBoard(b) { return b.map(r => [...r]); }
+
+            function getRawMoves(r, c, piece, boardState, ep) {
+                const moves = [];
+                const color = getColor(piece);
+                const type = piece[1];
+                const opp = color === 'white' ? 'black' : 'white';
+                const curEP = ep !== undefined ? ep : enPassantTarget;
+
+                function add(tr, tc) {
+                    if (!inBoard(tr, tc)) return false;
+                    const t = boardState[tr][tc];
+                    if (t && getColor(t) === color) return false;
+                    moves.push({ row: tr, col: tc });
+                    return !t;
+                }
+
+                function slide(dr, dc) {
+                    for (let i = 1; i < 8; i++) {
+                        const tr = r + dr * i,
+                            tc = c + dc * i;
+                        if (!inBoard(tr, tc)) break;
+                        const t = boardState[tr][tc];
+                        if (t && getColor(t) === color) break;
+                        moves.push({ row: tr, col: tc });
+                        if (t) break;
+                    }
+                }
+
+                switch (type) {
+                    case 'p':
+                        const dir = color === 'white' ? -1 : 1;
+                        const startR = color === 'white' ? 6 : 1;
+                        const promoRow = color === 'white' ? 0 : 7;
+                        if (inBoard(r + dir, c) && !boardState[r + dir][c]) {
+                            moves.push({ row: r + dir, col: c, isPromo: r + dir === promoRow });
+                            if (r === startR && !boardState[r + 2 * dir][c]) {
+                                moves.push({ row: r + 2 * dir, col: c });
+                            }
+                        }
+                        for (const dc of [-1, 1]) {
+                            const tr = r + dir,
+                                tc = c + dc;
+                            if (inBoard(tr, tc)) {
+                                const t = boardState[tr][tc];
+                                if (t && getColor(t) === opp) moves.push({ row: tr, col: tc, isPromo: tr === promoRow });
+                                if (curEP && curEP.row === tr && curEP.col === tc) moves.push({ row: tr, col: tc, ep: true });
+                            }
+                        }
+                        break;
+                    case 'r':
+                        slide(1, 0);
+                        slide(-1, 0);
+                        slide(0, 1);
+                        slide(0, -1);
+                        break;
+                    case 'n':
+                        for (const [dr, dc] of [
+                                [2, 1],
+                                [2, -1],
+                                [-2, 1],
+                                [-2, -1],
+                                [1, 2],
+                                [1, -2],
+                                [-1, 2],
+                                [-1, -2]
+                            ]) add(r + dr, c + dc);
+                        break;
+                    case 'b':
+                        slide(1, 1);
+                        slide(1, -1);
+                        slide(-1, 1);
+                        slide(-1, -1);
+                        break;
+                    case 'q':
+                        for (const [dr, dc] of [
+                                [1, 0],
+                                [-1, 0],
+                                [0, 1],
+                                [0, -1],
+                                [1, 1],
+                                [1, -1],
+                                [-1, 1],
+                                [-1, -1]
+                            ]) slide(dr, dc);
+                        break;
+                    case 'k':
+                        for (const [dr, dc] of [
+                                [1, 0],
+                                [-1, 0],
+                                [0, 1],
+                                [0, -1],
+                                [1, 1],
+                                [1, -1],
+                                [-1, 1],
+                                [-1, -1]
+                            ]) add(r + dr, c + dc);
+                        break;
+                }
+                return moves;
+            }
+
+            function findKing(bs, color) {
+                const k = color === 'white' ? PIECES.W_K : PIECES.B_K;
+                for (let r = 0; r < 8; r++)
+                    for (let c = 0; c < 8; c++)
+                        if (bs[r][c] === k) return { row: r, col: c };
+                return null;
+            }
+
+            function isCheck(bs, color) {
+                const king = findKing(bs, color);
+                if (!king) return true;
+                const opp = color === 'white' ? 'black' : 'white';
+                for (let r = 0; r < 8; r++)
+                    for (let c = 0; c < 8; c++) {
+                        const p = bs[r][c];
+                        if (p && getColor(p) === opp) {
+                            const mvs = getRawMoves(r, c, p, bs, null);
+                            if (mvs.some(m => m.row === king.row && m.col === king.col)) return true;
+                        }
+                    }
+                return false;
+            }
+
+            function getValidMoves(r, c, bs) {
+                const piece = bs[r][c];
+                if (!piece) return [];
+                const color = getColor(piece);
+                const raw = getRawMoves(r, c, piece, bs);
+                return raw.filter(m => {
+                    const nb = cloneBoard(bs);
+                    nb[m.row][m.col] = piece;
+                    nb[r][c] = null;
+                    if (m.ep) {
+                        const capR = color === 'white' ? m.row + 1 : m.row - 1;
+                        nb[capR][m.col] = null;
+                    }
+                    return !isCheck(nb, color);
+                });
+            }
+
+            function getAllMoves(bs, color) {
+                const all = [];
+                for (let r = 0; r < 8; r++)
+                    for (let c = 0; c < 8; c++) {
+                        const p = bs[r][c];
+                        if (p && getColor(p) === color) {
+                            const mvs = getValidMoves(r, c, bs);
+                            for (const m of mvs) {
+                                const promoChoices = m.isPromo ? ['q', 'r', 'n', 'b'] : [null];
+                                for (const promo of promoChoices) {
+                                    all.push({ fr: r, fc: c, tr: m.row, tc: m.col, promo, ep: m.ep || false });
+                                }
+                            }
+                        }
+                    }
+                return all;
+            }
+
+            function hasMoves(bs, color) { return getAllMoves(bs, color).length > 0; }
+
+            function makeBoardMove(bs, fr, fc, tr, tc, promo) {
+                const nb = cloneBoard(bs);
+                const piece = nb[fr][fc];
+                nb[tr][tc] = promo ? (piece[0] + promo) : piece;
+                nb[fr][fc] = null;
+                if (piece[1] === 'p' && Math.abs(tr - fr) === 2) {}
+                return nb;
+            }
+
+            function evaluateBoard(bs) {
+                let score = 0;
+                let whiteMaterial = 0,
+                    blackMaterial = 0;
+                for (let r = 0; r < 8; r++) {
+                    for (let c = 0; c < 8; c++) {
+                        const p = bs[r][c];
+                        if (!p) continue;
+                        const color = getColor(p);
+                        const type = p[1];
+                        const isWhite = color === 'white';
+                        const row = isWhite ? r : 7 - r;
+                        const col = c;
+                        const mult = isWhite ? 1 : -1;
+
+                        switch (type) {
+                            case 'p':
+                                score += mult * P.p + mult * PAWN_TABLE[row][col];
+                                break;
+                            case 'n':
+                                score += mult * P.n + mult * KNIGHT_TABLE[row][col];
+                                break;
+                            case 'b':
+                                score += mult * P.b + mult * BISHOP_TABLE[row][col];
+                                break;
+                            case 'r':
+                                score += mult * P.r + mult * ROOK_TABLE[row][col];
+                                break;
+                            case 'q':
+                                score += mult * P.q + mult * QUEEN_TABLE[row][col];
+                                break;
+                            case 'k':
+                                if (isWhite) whiteMaterial += P.k;
+                                else blackMaterial += P.k;
+                                const endgame = (whiteMaterial < 1300 || blackMaterial < 1300);
+                                score += mult * (endgame ? KING_TABLE_EG[row][col] : KING_TABLE_MG[row][col]);
+                                break;
+                        }
+                        if (type !== 'k') {
+                            if (isWhite) whiteMaterial += P[type] || 0;
+                            else blackMaterial += P[type] || 0;
+                        }
+                    }
+                }
+                const totalMat = whiteMaterial + blackMaterial;
+                const endgame = totalMat < 2600;
+                for (let r = 0; r < 8; r++) {
+                    for (let c = 0; c < 8; c++) {
+                        const p = bs[r][c];
+                        if (!p) continue;
+                        const color = getColor(p);
+                        const type = p[1];
+                        const mult = color === 'white' ? 1 : -1;
+                        if (type === 'p') {
+                            const passed = isPassedPawn(bs, r, c, color);
+                            if (passed) score += mult * 50;
+                            const isolated = isIsolatedPawn(bs, r, c, color);
+                            if (isolated) score -= mult * 15;
+                            const doubled = isDoubledPawn(bs, r, c, color);
+                            if (doubled) score -= mult * 20;
+                        }
+                        if ((type === 'n' || type === 'b') && endgame) {
+                            const mobility = getValidMoves(r, c, bs).length;
+                            score += mult * mobility * 3;
+                        }
+                        if (type === 'r') {
+                            const on7th = (color === 'white' && r === 1) || (color === 'black' && r === 6);
+                            if (on7th) score += mult * 30;
+                        }
+                    }
+                }
+                return score;
+            }
+
+            function isPassedPawn(bs, r, c, color) {
+                const dir = color === 'white' ? -1 : 1;
+                const opp = color === 'white' ? 'black' : 'white';
+                for (let checkR = r + dir; inBoard(checkR, 0); checkR += dir) {
+                    for (let dc = -1; dc <= 1; dc++) {
+                        const checkC = c + dc;
+                        if (inBoard(checkR, checkC) && bs[checkR][checkC] && getColor(bs[checkR][checkC]) === opp && bs[
+                                checkR][checkC][1] === 'p') return false;
+                    }
+                }
+                return true;
+            }
+
+            function isIsolatedPawn(bs, r, c, color) {
+                for (const dc of [-1, 1]) {
+                    for (let checkR = 0; checkR < 8; checkR++) {
+                        const checkC = c + dc;
+                        if (inBoard(checkR, checkC) && bs[checkR][checkC] && getColor(bs[checkR][checkC]) === color && bs[
+                                checkR][checkC][1] === 'p') return false;
+                    }
+                }
+                return true;
+            }
+
+            function isDoubledPawn(bs, r, c, color) {
+                for (let checkR = 0; checkR < 8; checkR++) {
+                    if (checkR !== r && bs[checkR][c] && getColor(bs[checkR][c]) === color && bs[checkR][c][1] === 'p')
+                        return true;
+                }
+                return false;
+            }
+
+            function orderMoves(moves, bs) {
+                return moves.sort((a, b) => {
+                    const captA = bs[a.tr][a.tc] ? (P[bs[a.tr][a.tc][1]] || 0) : 0;
+                    const captB = bs[b.tr][b.tc] ? (P[bs[b.tr][b.tc][1]] || 0) : 0;
+                    const promoA = a.promo ? (P[a.promo] || 0) : 0;
+                    const promoB = b.promo ? (P[b.promo] || 0) : 0;
+                    const valA = captA + promoA - (P[bs[a.fr][a.fc][1]] || 0);
+                    const valB = captB + promoB - (P[bs[b.fr][b.fc][1]] || 0);
+                    return valB - valA;
+                });
+            }
+
+            function minimax(bs, depth, alpha, beta, isMax, epTarget) {
+                nodesSearched++;
+                if (depth === 0) return evaluateBoard(bs);
+
+                const color = isMax ? 'white' : 'black';
+                const moves = getAllMoves(bs, color);
+
+                if (moves.length === 0) {
+                    if (isCheck(bs, color)) return isMax ? -100000 + (10 - depth) : 100000 - (10 - depth);
+                    return 0;
+                }
+
+                const ordered = orderMoves(moves, bs);
+
+                if (isMax) {
+                    let best = -Infinity;
+                    for (const move of ordered) {
+                        const nb = makeBoardMove(bs, move.fr, move.fc, move.tr, move.tc, move.promo);
+                        let newEP = null;
+                        const piece = bs[move.fr][move.fc];
+                        if (piece && piece[1] === 'p' && Math.abs(move.tr - move.fr) === 2) {
+                            newEP = { row: (move.fr + move.tr) / 2, col: move.fc };
+                        }
+                        const evalScore = minimax(nb, depth - 1, alpha, beta, false, newEP);
+                        best = Math.max(best, evalScore);
+                        alpha = Math.max(alpha, evalScore);
+                        if (beta <= alpha) break;
+                    }
+                    return best;
+                } else {
+                    let best = Infinity;
+                    for (const move of ordered) {
+                        const nb = makeBoardMove(bs, move.fr, move.fc, move.tr, move.tc, move.promo);
+                        let newEP = null;
+                        const piece = bs[move.fr][move.fc];
+                        if (piece && piece[1] === 'p' && Math.abs(move.tr - move.fr) === 2) {
+                            newEP = { row: (move.fr + move.tr) / 2, col: move.fc };
+                        }
+                        const evalScore = minimax(nb, depth - 1, alpha, beta, true, newEP);
+                        best = Math.min(best, evalScore);
+                        beta = Math.min(beta, evalScore);
+                        if (beta <= alpha) break;
+                    }
+                    return best;
+                }
+            }
+
+            function getBestMove() {
+                const depth = levelConfig[aiLevel].depth;
+                document.getElementById('depthDisplay').textContent = depth;
+                nodesSearched = 0;
+                const color = 'black';
+                const moves = getAllMoves(board, color);
+                if (moves.length === 0) return null;
+                const ordered = orderMoves(moves, board);
+                let bestMove = ordered[0];
+                let bestScore = Infinity;
+
+                for (const move of ordered) {
+                    const nb = makeBoardMove(board, move.fr, move.fc, move.tr, move.tc, move.promo);
+                    let newEP = null;
+                    const piece = board[move.fr][move.fc];
+                    if (piece && piece[1] === 'p' && Math.abs(move.tr - move.fr) === 2) {
+                        newEP = { row: (move.fr + move.tr) / 2, col: move.fc };
+                    }
+                    const score = minimax(nb, depth - 1, -Infinity, Infinity, true, newEP);
+                    if (score < bestScore) {
+                        bestScore = score;
+                        bestMove = move;
+                    }
+                }
+                console.log(`AI: ${aiLevel}, Depth: ${depth}, Nodes: ${nodesSearched}, Score: ${bestScore}`);
+                return bestMove;
+            }
+
+            function makeMove(fromRow, fromCol, toRow, toCol, promotionPiece = null) {
+                const piece = board[fromRow][fromCol];
+                const captured = board[toRow][toCol];
+                board[toRow][toCol] = piece;
+                board[fromRow][fromCol] = null;
+                const move = {
+                    from: { row: fromRow, col: fromCol },
+                    to: { row: toRow, col: toCol },
+                    piece,
+                    captured,
+                    enPassant: null,
+                    promotion: null,
+                    prevEnPassant: enPassantTarget
+                };
+                const prevEP = enPassantTarget;
+                enPassantTarget = null;
+                const rawMoves = getRawMoves(fromRow, fromCol, piece, board);
+                const moveDetail = rawMoves.find(m => m.row === toRow && m.col === toCol);
+                if (moveDetail && moveDetail.ep && piece[1] === 'p') {
+                    const capRow = piece[0] === 'w' ? toRow + 1 : toRow - 1;
+                    move.enPassant = board[capRow][toCol];
+                    board[capRow][toCol] = null;
+                    move.captured = move.enPassant;
+                }
+                if (piece[1] === 'p' && Math.abs(toRow - fromRow) === 2) {
+                    enPassantTarget = { row: (fromRow + toRow) / 2, col: fromCol };
+                }
+                if (piece[1] === 'p' && (toRow === 0 || toRow === 7)) {
+                    if (promotionPiece) {
+                        board[toRow][toCol] = promotionPiece;
+                        move.promotion = promotionPiece;
+                    } else {
+                        board[fromRow][fromCol] = piece;
+                        board[toRow][toCol] = captured;
+                        if (move.enPassant) {
+                            const capRow = piece[0] === 'w' ? toRow + 1 : toRow - 1;
+                            board[capRow][toCol] = move.enPassant;
+                        }
+                        enPassantTarget = prevEP;
+                        return { needsPromotion: true, fromRow, fromCol, toRow, toCol, piece, captured, enPassant: move
+                                .enPassant };
+                    }
+                }
+                moveHistory.push(move);
+                totalMoves++;
+                return { success: true };
+            }
+
+            function undoMove() {
+                if (moveHistory.length === 0 || gameOver || promotionPending || isAIThinking) return;
+                if (gameMode === 'ai' && moveHistory.length >= 2) {
+                    moveHistory.pop();
+                    const lastMove = moveHistory.pop();
+                    board = [
+                        [PIECES.B_R, PIECES.B_N, PIECES.B_B, PIECES.B_Q, PIECES.B_K, PIECES.B_B, PIECES.B_N,
+                        PIECES.B_R],
+                        [PIECES.B_P, PIECES.B_P, PIECES.B_P, PIECES.B_P, PIECES.B_P, PIECES.B_P, PIECES.B_P,
+                        PIECES.B_P],
+                        [null, null, null, null, null, null, null, null],
+                        [null, null, null, null, null, null, null, null],
+                        [null, null, null, null, null, null, null, null],
+                        [null, null, null, null, null, null, null, null],
+                        [PIECES.W_P, PIECES.W_P, PIECES.W_P, PIECES.W_P, PIECES.W_P, PIECES.W_P, PIECES.W_P,
+                        PIECES.W_P],
+                        [PIECES.W_R, PIECES.W_N, PIECES.W_B, PIECES.W_Q, PIECES.W_K, PIECES.W_B, PIECES.W_N,
+                        PIECES.W_R]
+                    ];
+                    for (const m of moveHistory) {
+                        board[m.to.row][m.to.col] = m.piece;
+                        board[m.from.row][m.from.col] = null;
+                        if (m.promotion) board[m.to.row][m.to.col] = m.promotion;
+                        if (m.enPassant) {
+                            const capRow = m.piece[0] === 'w' ? m.to.row + 1 : m.to.row - 1;
+                            board[capRow][m.to.col] = null;
+                        }
+                    }
+                    enPassantTarget = moveHistory.length > 0 ? moveHistory[moveHistory.length - 1].prevEnPassant : null;
+                    totalMoves = moveHistory.length;
+                    gameOver = false;
+                    currentPlayer = 'white';
+                } else if (gameMode === 'pvp') {
+                    const move = moveHistory.pop();
+                    board[move.from.row][move.from.col] = move.piece;
+                    board[move.to.row][move.to.col] = move.captured || null;
+                    enPassantTarget = move.prevEnPassant;
+                    if (move.enPassant) {
+                        const capRow = move.piece[0] === 'w' ? move.to.row + 1 : move.to.row - 1;
+                        board[capRow][move.to.col] = move.enPassant;
+                    }
+                    currentPlayer = currentPlayer === 'white' ? 'black' : 'white';
+                    gameOver = false;
+                }
+                updateUI();
+            }
+
+            function performAIMove() {
+                if (gameOver || currentPlayer !== 'black' || gameMode !== 'ai' || isAIThinking) return;
+                isAIThinking = true;
+                document.getElementById('aiThinking').classList.remove('hidden');
+                updateUI();
+
+                setTimeout(() => {
+                    const startTime = Date.now();
+                    const best = getBestMove();
+                    const elapsed = Date.now() - startTime;
+                    if (best) {
+                        const promo = best.promo ? ('b' + best.promo) : null;
+                        const result = makeMove(best.fr, best.fc, best.tr, best.tc, promo);
+                        if (!result.needsPromotion) {
+                            currentPlayer = 'white';
+                            if (!hasMoves(board, 'white')) {
+                                gameOver = true;
+                            }
+                        }
+                    }
+                    isAIThinking = false;
+                    document.getElementById('aiThinking').classList.add('hidden');
+                    document.getElementById('scoreDisplay').textContent = Math.round(evaluateBoard(board));
+                    updateUI();
+                }, 200);
+            }
+
+            function renderBoard() {
+                const boardEl = document.getElementById('chessboard');
+                boardEl.innerHTML = '';
+                for (let r = 0; r < 8; r++) {
+                    for (let c = 0; c < 8; c++) {
+                        const cell = document.createElement('div');
+                        const isLight = (r + c) % 2 === 0;
+                        cell.className = `board-cell ${isLight ? 'bg-amber-200' : 'bg-amber-800'}`;
+                        cell.dataset.row = r;
+                        cell.dataset.col = c;
+                        if (selectedCell && selectedCell.row === r && selectedCell.col === c) {
+                            cell.classList.add('ring-4', 'ring-yellow-400', 'ring-inset');
+                        }
+                        const isTarget = validMoves.some(m => m.row === r && m.col === c);
+                        if (isTarget) {
+                            cell.classList.add(board[r][c] ? 'capture-move' : 'valid-move');
+                            cell.addEventListener('click', () => handleCellClick(r, c));
+                        } else if (board[r][c] && getColor(board[r][c]) === currentPlayer && !gameOver && !
+                            promotionPending && !isAIThinking) {
+                            cell.addEventListener('click', () => handleCellClick(r, c));
+                        }
+                        if (board[r][c]) {
+                            const icon = document.createElement('i');
+                            icon.className = PIECE_ICONS[board[r][c]] + ' piece';
+                            if (selectedCell && selectedCell.row === r && selectedCell.col === c) {
+                                icon.classList.add('selected');
+                            }
+                            cell.appendChild(icon);
+                        }
+                        boardEl.appendChild(cell);
+                    }
+                }
+                document.getElementById('turnIndicator').textContent = currentPlayer === 'white' ? 'Putih (Anda)' :
+                    'Hitam (AI)';
+                document.getElementById('turnIndicator').className = currentPlayer === 'white' ?
+                    'font-bold text-white' : 'font-bold text-gray-300';
+                const statusEl = document.getElementById('gameStatus');
+                if (gameOver) {
+                    if (isCheck(board, currentPlayer)) {
+                        const winner = currentPlayer === 'white' ? 'AI (Hitam)' : 'Anda (Putih)';
+                        statusEl.textContent = `Skakmat! ${winner} Menang`;
+                        statusEl.className =
+                            'text-xs sm:text-sm font-bold text-red-400 bg-gray-700/50 px-3 py-1 rounded-full';
+                    } else {
+                        statusEl.textContent = 'Remis!';
+                        statusEl.className =
+                            'text-xs sm:text-sm font-bold text-blue-400 bg-gray-700/50 px-3 py-1 rounded-full';
+                    }
+                } else if (isCheck(board, currentPlayer)) {
+                    statusEl.textContent = 'SKAK!';
+                    statusEl.className =
+                        'text-xs sm:text-sm font-bold text-yellow-400 bg-gray-700/50 px-3 py-1 rounded-full';
+                } else {
+                    statusEl.textContent = 'Bermain...';
+                    statusEl.className =
+                        'text-xs sm:text-sm font-bold text-green-400 bg-gray-700/50 px-3 py-1 rounded-full';
+                }
+                if (!gameOver && isAIThinking) {
+                    statusEl.textContent = 'AI Berpikir...';
+                    statusEl.className =
+                        'text-xs sm:text-sm font-bold text-purple-400 bg-gray-700/50 px-3 py-1 rounded-full';
+                }
+            }
+
+            function updateUI() { renderBoard(); }
+
+            function handleCellClick(row, col) {
+                if (gameOver || promotionPending || isAIThinking) return;
+                if (gameMode === 'ai' && currentPlayer === 'black') return;
+                const clickedPiece = board[row][col];
+                if (selectedCell && validMoves.some(m => m.row === row && m.col === col)) {
+                    const result = makeMove(selectedCell.row, selectedCell.col, row, col);
+                    if (result.needsPromotion) {
+                        promotionPending = result;
+                        showPromotionModal();
+                        selectedCell = null;
+                        validMoves = [];
+                        renderBoard();
+                        return;
+                    }
+                    selectedCell = null;
+                    validMoves = [];
+                    currentPlayer = 'black';
+                    if (!hasMoves(board, 'black')) {
+                        gameOver = true;
+                    }
+                    updateUI();
+                    if (!gameOver && gameMode === 'ai') {
+                        performAIMove();
+                    }
+                    return;
+                }
+                if (clickedPiece && getColor(clickedPiece) === currentPlayer) {
+                    selectedCell = { row, col };
+                    validMoves = getValidMoves(row, col, board);
+                    updateUI();
+                } else {
+                    selectedCell = null;
+                    validMoves = [];
+                    updateUI();
+                }
+            }
+
+            function showPromotionModal() {
+                const modal = document.getElementById('promotionModal');
+                const piecesDiv = document.getElementById('promotionPieces');
+                const color = currentPlayer;
+                const pieces = ['q', 'r', 'n', 'b'];
+                const icons = { 'q': 'chess-queen', 'r': 'chess-rook', 'n': 'chess-knight', 'b': 'chess-bishop' };
+                piecesDiv.innerHTML = '';
+                pieces.forEach(p => {
+                    const btn = document.createElement('div');
+                    btn.className = 'promotion-piece p-3 text-3xl';
+                    btn.innerHTML =
+                        `<i class="fas fa-${icons[p]} ${color === 'white' ? 'text-white' : 'text-gray-900'}"></i>`;
+                    btn.onclick = () => {
+                        const promoCode = color === 'white' ? 'w' + p : 'b' + p;
+                        const { fromRow, fromCol, toRow, toCol } = promotionPending;
+                        board[fromRow][fromCol] = promotionPending.piece;
+                        board[toRow][toCol] = promotionPending.captured;
+                        if (promotionPending.enPassant) {
+                            const capRow = promotionPending.piece[0] === 'w' ? toRow + 1 : toRow - 1;
+                            board[capRow][toCol] = promotionPending.enPassant;
+                        }
+                        const result = makeMove(fromRow, fromCol, toRow, toCol, promoCode);
+                        modal.classList.add('hidden');
+                        promotionPending = null;
+                        selectedCell = null;
+                        validMoves = [];
+                        currentPlayer = 'black';
+                        if (!hasMoves(board, 'black')) gameOver = true;
+                        updateUI();
+                        if (!gameOver && gameMode === 'ai') {
+                            performAIMove();
+                        }
+                    };
+                    piecesDiv.appendChild(btn);
+                });
+                modal.classList.remove('hidden');
+                document.getElementById('cancelPromotion').onclick = () => {
+                    const { fromRow, fromCol, toRow, toCol, piece, captured, enPassant: ep } = promotionPending;
+                    board[fromRow][fromCol] = piece;
+                    board[toRow][toCol] = captured;
+                    if (ep) {
+                        const capRow = piece[0] === 'w' ? toRow + 1 : toRow - 1;
+                        board[capRow][toCol] = ep;
+                    }
+                    modal.classList.add('hidden');
+                    promotionPending = null;
+                    updateUI();
+                };
+            }
+
+            document.querySelectorAll('.level-btn').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    const level = this.dataset.level;
+                    document.querySelectorAll('.level-btn').forEach(b => b.classList.remove('active'));
+                    this.classList.add('active');
+                    if (level === 'pvp') {
+                        gameMode = 'pvp';
+                        aiLevel = null;
+                        document.getElementById('depthDisplay').textContent = '-';
+                    } else {
+                        gameMode = 'ai';
+                        aiLevel = level;
+                    }
+                    initBoard();
+                    updateUI();
+                    document.getElementById('promotionModal').classList.add('hidden');
+                    document.getElementById('aiThinking').classList.add('hidden');
+                });
+            });
+
+            document.getElementById('resetBtn').addEventListener('click', () => {
+                initBoard();
+                updateUI();
+                document.getElementById('promotionModal').classList.add('hidden');
+                document.getElementById('aiThinking').classList.add('hidden');
+                document.getElementById('scoreDisplay').textContent = '0';
+            });
+
+            document.getElementById('undoBtn').addEventListener('click', undoMove);
+            initBoard();
+            updateUI();
+        })();
+    </script>
+</body>
+</html>
